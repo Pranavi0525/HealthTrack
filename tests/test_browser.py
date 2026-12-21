@@ -71,3 +71,11 @@ def test_network_failure_keeps_text(page):
     page.click("#submit-btn")
     page.wait_for_selector("#status.error")
     assert page.input_value("#description") == "Nausea"
+
+
+def test_unknown_symptom_warns_but_saves(page):
+    save(page, "xhoxck")
+    assert "recognise" in page.inner_text("#status")
+    assert page.locator("#history-table tbody tr").count() == 1
+    save(page, "severe head ache")
+    page.wait_for_selector("#status:text-is('Saved.')")

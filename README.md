@@ -25,7 +25,7 @@ Optional demo data, with the server running: `python scripts/seed_demo.py demo-0
 
 ```bash
 python -m playwright install --with-deps chromium   # once, for the browser tests
-python -m pytest -q                                 # 64 tests
+python -m pytest -q                                 # 65 tests
 python scripts/check_edge_cases.py                  # 51 checks against the running server
 ```
 
@@ -45,6 +45,7 @@ GitHub Actions runs the pytest suite on every push.
 ## Additional features
 
 - Edit and delete an entry
+- Symptom suggestions, with a warning (not a block) for unrecognised text
 - Per-symptom summary for the provider, with a trend
 - CSV download
 - Date filter and paging

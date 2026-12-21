@@ -28,7 +28,8 @@
       <h2 id="log-h">Log a symptom</h2>
       <form id="symptom-form" novalidate>
         <label for="description">What are you experiencing?</label>
-        <input id="description" maxlength="500" placeholder="e.g. Headache" autocomplete="off">
+        <input id="description" list="common-symptoms" maxlength="500" placeholder="e.g. Headache" autocomplete="off">
+        <datalist id="common-symptoms"></datalist>
         <p class="field-error" id="description-error" role="alert"></p>
 
         <label for="severity">Severity: <output id="severity-out">5</output> / 10</label>

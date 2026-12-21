@@ -109,6 +109,15 @@
   // Same matching rule as the server's symptom_key.
   const symptomKey = s => s.toLowerCase().replace(/[\s\-_.]+/g, "") || s;
 
+  // Suggestions only. Unknown text is still saved, because no list covers every symptom.
+  const COMMON = ["Headache", "Migraine", "Fever", "Cough", "Cold", "Sore throat", "Fatigue",
+    "Nausea", "Vomiting", "Diarrhoea", "Constipation", "Dizziness", "Pain", "Ache", "Cramps",
+    "Rash", "Itching", "Swelling", "Breathlessness", "Chest tightness", "Palpitations",
+    "Insomnia", "Anxiety", "Numbness", "Tingling", "Weakness", "Chills", "Sweating",
+    "Runny nose", "Sneezing", "Congestion", "Bloating", "Heartburn", "Bleeding", "Blurred vision"];
+  const isCommon = text => COMMON.some(c => symptomKey(text).includes(symptomKey(c)));
+  $("common-symptoms").replaceChildren(...COMMON.map(c => new Option(c)));
+
   function renderChart() {
     const names = new Map();
     state.entries.forEach(e => {
@@ -186,7 +195,8 @@
       await api(editing ? entryUrl(editing) : "/api/symptoms", { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       stopEdit(); els.when.value = "";
       await loadHistory();
-      setStatus("ok", "Saved.");
+      setStatus("ok", isCommon(description) ? "Saved."
+        : `Saved. "${description}" isn't a symptom we recognise. Check the spelling, or use Edit to change it.`);
     } catch (err) {
       showFieldErrors(err.fieldErrors || []);
       setStatus("error", err.message); // form values are kept so the user can simply retry
