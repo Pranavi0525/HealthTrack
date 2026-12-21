@@ -1,1 +1,70 @@
-<h1>HealthTrack</h1>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HealthTrack – Symptom Tracker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>HealthTrack</h1>
+    <p>Log your symptoms and share the history with your care team.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="patient-h">
+      <h2 id="patient-h">Patient</h2>
+      <label for="patient-id">Patient ID</label>
+      <div class="row">
+        <input id="patient-id" maxlength="64" placeholder="e.g. patient-001" autocomplete="off">
+        <button id="load-btn" type="button">Load history</button>
+      </div>
+      <p class="hint">Letters, numbers, "-" and "_" only. No login needed for this demo.</p>
+    </section>
+
+    <section class="card" aria-labelledby="log-h">
+      <h2 id="log-h">Log a symptom</h2>
+      <form id="symptom-form" novalidate>
+        <label for="description">What are you experiencing?</label>
+        <input id="description" maxlength="500" placeholder="e.g. Headache" autocomplete="off">
+        <p class="field-error" id="description-error" role="alert"></p>
+
+        <label for="severity">Severity: <output id="severity-out">5</output> / 10</label>
+        <input id="severity" type="range" min="1" max="10" value="5">
+        <p class="field-error" id="severity-error" role="alert"></p>
+
+        <label for="when">When? <span class="hint">(leave blank for now)</span></label>
+        <input id="when" type="datetime-local">
+        <p class="field-error" id="timestamp-error" role="alert"></p>
+
+        <button id="submit-btn" type="submit">Save entry</button>
+      </form>
+      <div id="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="trend-h">
+      <div class="row spread">
+        <h2 id="trend-h">Severity trend</h2>
+        <select id="symptom-filter" aria-label="Filter chart by symptom"></select>
+      </div>
+      <div id="chart"></div>
+    </section>
+
+    <section class="card" aria-labelledby="history-h">
+      <div class="row spread">
+        <h2 id="history-h">History</h2>
+        <button id="sort-btn" type="button" class="link">Newest first</button>
+      </div>
+      <table id="history-table">
+        <thead><tr><th>Date &amp; time</th><th>Symptom</th><th>Severity</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="empty" class="hint">Enter a patient ID to see their logged symptoms.</p>
+    </section>
+  </main>
+
+  <script src="chart.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
