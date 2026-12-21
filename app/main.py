@@ -1,33 +1,43 @@
 """HTTP layer: routes only. Validation is in schemas.py, SQL in repository.py."""
 import csv
 import io
-import sqlite3
+from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Iterator, Literal
+from typing import Annotated, Iterator, Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.engine import Connection
 
 from . import insights, repository
-from .database import DEFAULT_DB_PATH, connect, init_db
+from .database import DEFAULT_DB_PATH, init_db
+from .ratelimit import RateLimiter
 from .schemas import PatientId, SymptomCreate, SymptomOut, SymptomUpdate
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
-def create_app(db_path: str = DEFAULT_DB_PATH) -> FastAPI:
+def create_app(db_path: str = DEFAULT_DB_PATH, rate_limit: int = 120) -> FastAPI:
     """App factory so tests can run against an isolated temporary database."""
-    init_db(db_path)
+    engine = init_db(db_path)
+    limiter = RateLimiter(rate_limit)
     app = FastAPI(title="HealthTrack", version="1.0.0")
 
-    def get_conn() -> Iterator[sqlite3.Connection]:
-        conn = connect(db_path)
-        try:
+    def get_conn() -> Iterator[Connection]:
+        with engine.connect() as conn:
             yield conn
-        finally:
-            conn.close()
 
-    Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+    Conn = Annotated[Connection, Depends(get_conn)]
+
+    @app.middleware("http")
+    async def limit_writes(request: Request, call_next):
+        if request.method in ("POST", "PATCH", "DELETE"):
+            wait = limiter.retry_after(request.client.host if request.client else "unknown")
+            if wait:
+                return JSONResponse({"detail": "too many requests"}, status_code=429,
+                                    headers={"Retry-After": str(wait)})
+        return await call_next(request)
 
     @app.post("/api/symptoms", response_model=SymptomOut, status_code=201)
     def create_symptom(payload: SymptomCreate, conn: Conn):
@@ -42,10 +52,20 @@ def create_app(db_path: str = DEFAULT_DB_PATH) -> FastAPI:
         patient_id: Annotated[str, PathParam(min_length=1, max_length=64,
                                              pattern=r"^[A-Za-z0-9_-]+$")],
         conn: Conn,
+        response: Response,
         order: Annotated[Literal["asc", "desc"], Query()] = "asc",
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        limit: Annotated[Optional[int], Query(ge=1, le=1000)] = None,
+        offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
     ):
         """All logs for one patient, sorted by timestamp (oldest first by default)."""
-        return repository.list_symptoms(conn, patient_id, newest_first=(order == "desc"))
+        if start and end and repository.format_ts(start) > repository.format_ts(end):
+            raise HTTPException(422, "start must be before end")
+        response.headers["X-Total-Count"] = str(
+            repository.count_symptoms(conn, patient_id, start, end))
+        return repository.list_symptoms(
+            conn, patient_id, order == "desc", start, end, limit, offset)
 
     Pid = Annotated[str, PathParam(max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
     EntryId = Annotated[int, PathParam(ge=1, le=2**63 - 1)]

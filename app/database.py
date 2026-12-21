@@ -1,36 +1,35 @@
-"""SQLite connection handling and schema.
-
-SQLite keeps setup to zero (no server to install) which suits a 3-hour
-exercise; the repository layer is the only code that talks SQL, so swapping
-the database later means touching one file.
-"""
+"""Table definition, engine and migrations (SQLAlchemy Core + Alembic)."""
 import os
-import sqlite3
 from pathlib import Path
 
-DEFAULT_DB_PATH = os.environ.get(
-    "HEALTHTRACK_DB", str(Path(__file__).resolve().parent.parent / "healthtrack.db")
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import (CheckConstraint, Column, Index, Integer, MetaData, Table, Text,
+                        create_engine)
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DB_PATH = os.environ.get("HEALTHTRACK_DB", str(ROOT / "healthtrack.db"))
+
+metadata = MetaData()
+symptom_logs = Table(
+    "symptom_logs", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("patient_id", Text, nullable=False),
+    Column("description", Text, nullable=False),
+    Column("severity", Integer, nullable=False),
+    Column("timestamp", Text, nullable=False),  # fixed-width ISO-8601 UTC, sorts as text
+    CheckConstraint("length(trim(description)) > 0"),
+    CheckConstraint("severity BETWEEN 1 AND 10"),
+    Index("idx_logs_patient_time", "patient_id", "timestamp"),
+    sqlite_autoincrement=True,
 )
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS symptom_logs (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    patient_id   TEXT    NOT NULL,
-    description  TEXT    NOT NULL CHECK (length(trim(description)) > 0),
-    severity     INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 10),
-    timestamp    TEXT    NOT NULL  -- ISO-8601 UTC, fixed width, sorts lexically
-);
-CREATE INDEX IF NOT EXISTS idx_logs_patient_time
-    ON symptom_logs (patient_id, timestamp);
-"""
 
-
-def init_db(db_path: str) -> None:
-    with sqlite3.connect(db_path) as conn:
-        conn.executescript(SCHEMA)
-
-
-def connect(db_path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    return conn
+def init_db(db_path: str):
+    """Apply pending migrations, then return a pooled engine."""
+    url = f"sqlite:///{db_path}"
+    config = Config()
+    config.set_main_option("script_location", str(ROOT / "migrations"))
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    command.upgrade(config, "head")
+    return create_engine(url, connect_args={"check_same_thread": False})
