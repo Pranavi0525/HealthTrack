@@ -1,12 +1,14 @@
 """HTTP layer: routes only. Validation is in schemas.py, SQL in repository.py."""
+import csv
+import io
 import sqlite3
 from pathlib import Path
 from typing import Annotated, Iterator, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query
+from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import repository
+from . import insights, repository
 from .database import DEFAULT_DB_PATH, connect, init_db
 from .schemas import PatientId, SymptomCreate, SymptomOut, SymptomUpdate
 
@@ -61,6 +63,36 @@ def create_app(db_path: str = DEFAULT_DB_PATH) -> FastAPI:
     def remove_symptom(patient_id: Pid, entry_id: EntryId, conn: Conn):
         if not repository.delete_symptom(conn, patient_id, entry_id):
             raise HTTPException(404, "entry not found")
+
+    @app.get("/api/patients/{patient_id}/summary")
+    def patient_summary(patient_id: Pid, conn: Conn):
+        """Per-symptom statistics and trend for a healthcare provider."""
+        return insights.summarize(repository.list_symptoms(conn, patient_id))
+
+    @app.get("/api/patients/{patient_id}/export.csv")
+    def export_csv(patient_id: Pid, conn: Conn):
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(["timestamp", "description", "severity"])
+        for e in repository.list_symptoms(conn, patient_id):
+            writer.writerow(
+                [e["timestamp"], insights.to_csv_safe(e["description"]), e["severity"]])
+        name = f'attachment; filename="{patient_id}-symptoms.csv"'
+        return Response(out.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": name})
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"  # health data
+        if request.url.path not in ("/docs", "/redoc", "/openapi.json"):  # docs use a CDN
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'")
+        return response
 
     # Mounted last so it never shadows the /api routes.
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

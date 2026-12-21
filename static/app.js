@@ -120,6 +120,7 @@
     try {
       state.entries = await api(`/api/patients/${encodeURIComponent(id)}/symptoms`);
       renderAll();
+      await loadSummary(id);
       return true;
     } catch (err) {
       setStatus("error", err.message);
@@ -127,6 +128,20 @@
     } finally {
       els.load.disabled = false;
     }
+  }
+
+  async function loadSummary(id) {
+    const base = `/api/patients/${encodeURIComponent(id)}`;
+    const rows = await api(`${base}/summary`);
+    document.querySelector("#summary-table tbody").replaceChildren(...rows.map(r => {
+      const tr = document.createElement("tr");
+      tr.append(...[r.symptom, r.count, r.average, r.highest, r.latest, r.trend].map(v => {
+        const td = document.createElement("td"); td.textContent = v; return td;
+      }));
+      return tr;
+    }));
+    const link = $("export-link");
+    link.href = `${base}/export.csv`; link.hidden = !rows.length;
   }
 
   async function submitEntry(ev) {

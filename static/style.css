@@ -30,3 +30,7 @@ th { color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spaci
 #chart svg { width:100%; height:auto; display:block; }
 .chart-empty { color:var(--muted); padding:1.5rem 0; text-align:center; }
 @media (max-width:480px){ .row { flex-wrap:wrap; } }
+
+#summary-table { width: 100%; border-collapse: collapse; }
+.card:has(table) { overflow-x: auto; }
+#summary-table th, #summary-table td { text-align: left; padding: 6px; border-bottom: 1px solid #e5e7eb; }

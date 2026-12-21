@@ -31,7 +31,7 @@ No VS Code needed: works in GitHub Codespaces, Replit or Google Colab-style term
 | Front-end form + table | `static/index.html`, `static/app.js` |
 | Front-end error handling (network, validation, server errors) | `api()` and `submitEntry()` in `static/app.js` |
 | Severity trend line chart | `static/chart.js` |
-| Automated tests (33) | `tests/` |
+| Automated tests | `tests/` |
 
 ### API
 
@@ -42,6 +42,12 @@ No VS Code needed: works in GitHub Codespaces, Replit or Google Colab-style term
 `timestamp` is optional (defaults to now, UTC). Returns `201` with the saved entry, or `422` with field-level errors.
 
 `GET /api/patients/{patient_id}/symptoms?order=asc|desc` returns that patient's entries sorted by timestamp (oldest first by default).
+
+### Added after the first version
+- `PATCH` / `DELETE /api/patients/{id}/symptoms/{entry_id}`: scoped to that patient, otherwise 404.
+- `GET /api/patients/{id}/summary`: count, average, highest, latest and trend per symptom (`app/insights.py`).
+- `GET /api/patients/{id}/export.csv`: formula-injection safe.
+- Security headers, including a Content-Security-Policy and `no-store` on API responses.
 
 ## Key decisions and trade-offs
 
@@ -57,17 +63,13 @@ No VS Code needed: works in GitHub Codespaces, Replit or Google Colab-style term
 
 ## AI usage
 
-**Tools used:** Claude (Anthropic) as a coding assistant, in a web chat with a sandboxed Linux environment. No other AI tools.
+**Tools used:** Claude (Anthropic), in a web chat with a sandboxed Linux environment.
 
-**What AI touched:** the first drafts of the code (backend, front-end, tests), this README, and the git commit history structure. Commits made with AI help carry a `Co-Authored-By: Claude` trailer.
+**What AI touched:** the code (backend, front-end, tests, scripts), this README and the commit structure.
 
-**What was checked / changed afterwards** (edit this list to match what you personally did before submitting):
-- Ran the full pytest suite (33 tests passing).
-- Drove the real UI in a headless Chrome: added entries, back-dated entries, empty-description error, simulated network failure (form values preserved), and an XSS payload (rendered as text, not HTML).
-- Read through every file and can explain the validation, sorting and error-handling paths in the demo video.
-- Changes I made myself after review: _(fill in, e.g. renamed X, tightened Y)_
+**What was verified:** Claude ran the pytest suite, the edge-case script and a headless-browser check. I ran the first version's tests and edge-case script in GitHub Codespaces and tried the UI there.
 
-AI-written code can contain mistakes, so nothing here was accepted purely on trust: behaviour is pinned down by the tests above.
+**What I changed or verified on the latest version:** _(to be filled in by me)_
 
 ## Project layout
 
