@@ -34,3 +34,4 @@ th { color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spaci
 #summary-table { width: 100%; border-collapse: collapse; }
 .card:has(table) { overflow-x: auto; }
 #summary-table th, #summary-table td { text-align: left; padding: 6px; border-bottom: 1px solid #e5e7eb; }
+#chart[hidden] { display: none; }

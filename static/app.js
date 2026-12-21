@@ -6,7 +6,8 @@
     submit: $("submit-btn"), status: $("status"), tbody: document.querySelector("#history-table tbody"),
     empty: $("empty"), cancel: $("cancel-btn"), sort: $("sort-btn"), chart: $("chart"), filter: $("symptom-filter"),
   };
-  const state = { entries: [], newestFirst: false };
+  const state = { entries: [], newestFirst: false, page: 0 };
+  const PAGE_SIZE = 10;
 
   // ---------- API ----------
   // One place that turns every failure (network down, 4xx, 5xx) into an Error with a human message.
@@ -18,6 +19,7 @@
       throw new Error("Can't reach the server. Check your connection and try again — your entry is still in the form.");
     }
     if (res.ok) return res.status === 204 ? null : res.json();
+    if (res.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
     let detail = null;
     try { detail = (await res.json()).detail; } catch (_) { /* non-JSON error body */ }
     const err = new Error(res.status >= 500 ? "The server had a problem. Please try again in a moment." : "Please fix the highlighted fields.");
@@ -51,7 +53,12 @@
   function renderTable() {
     const rows = [...state.entries];
     if (state.newestFirst) rows.reverse();
-    els.tbody.replaceChildren(...rows.map(e => {
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    state.page = Math.min(state.page, pages - 1);
+    $("page").textContent = `Page ${state.page + 1} of ${pages}`;
+    $("prev").disabled = state.page === 0;
+    $("next").disabled = state.page >= pages - 1;
+    els.tbody.replaceChildren(...rows.slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE).map(e => {
       const tr = document.createElement("tr");
       const when = document.createElement("td"); when.textContent = new Date(e.timestamp).toLocaleString();
       const what = document.createElement("td"); what.textContent = e.description;
@@ -65,7 +72,8 @@
       return tr;
     }));
     els.empty.style.display = rows.length ? "none" : "block";
-    els.empty.textContent = "No symptoms logged for this patient yet.";
+    els.empty.textContent = ($("from").value || $("to").value)
+      ? "No entries in these dates." : "No symptoms logged for this patient yet.";
     els.sort.textContent = state.newestFirst ? "Oldest first" : "Newest first";
   }
 
@@ -104,7 +112,9 @@
     els.filter.replaceChildren(new Option("All symptoms", ""), ...names.map(n => new Option(n, n)));
     els.filter.value = names.includes(current) ? current : "";
     const shown = els.filter.value ? state.entries.filter(e => e.description.toLowerCase() === els.filter.value) : state.entries;
-    els.chart.innerHTML = window.renderSeverityChart(shown); // SVG built from numbers + escaped text
+    $("chart-empty").hidden = shown.length > 0;
+    els.chart.hidden = !shown.length;
+    window.drawSeverityChart(els.chart, shown);
   }
 
   function renderAll() { renderTable(); renderChart(); }
@@ -118,7 +128,10 @@
     setStatus();
     els.load.disabled = true;
     try {
-      state.entries = await api(`/api/patients/${encodeURIComponent(id)}/symptoms`);
+      const range = new URLSearchParams();
+      if ($("from").value) range.set("start", new Date(`${$("from").value}T00:00:00`).toISOString());
+      if ($("to").value) range.set("end", new Date(`${$("to").value}T23:59:59.999`).toISOString());
+      state.entries = await api(`/api/patients/${encodeURIComponent(id)}/symptoms?${range}`);
       renderAll();
       await loadSummary(id);
       return true;
@@ -174,6 +187,11 @@
   }
 
   // ---------- wiring ----------
+  const reload = () => { state.page = 0; loadHistory(); };
+  $("from").addEventListener("change", reload);
+  $("to").addEventListener("change", reload);
+  $("prev").addEventListener("click", () => { state.page -= 1; renderTable(); });
+  $("next").addEventListener("click", () => { state.page += 1; renderTable(); });
   els.cancel.addEventListener("click", stopEdit);
   els.sev.addEventListener("input", () => { els.sevOut.textContent = els.sev.value; });
   els.form.addEventListener("submit", submitEntry);

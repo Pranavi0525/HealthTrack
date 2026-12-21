@@ -50,7 +50,8 @@
         <h2 id="trend-h">Severity trend</h2>
         <select id="symptom-filter" aria-label="Filter chart by symptom"></select>
       </div>
-      <div id="chart"></div>
+      <p class="hint" id="chart-empty">No entries to chart yet.</p>
+      <canvas id="chart" aria-label="Line chart of symptom severity over time" role="img"></canvas>
     </section>
 
     <section class="card" aria-labelledby="summary-h">
@@ -69,14 +70,22 @@
         <h2 id="history-h">History</h2>
         <button id="sort-btn" type="button" class="link">Newest first</button>
       </div>
+      <div class="row">
+        <label>From <input id="from" type="date"></label>
+        <label>To <input id="to" type="date"></label>
+      </div>
       <table id="history-table">
         <thead><tr><th>Date &amp; time</th><th>Symptom</th><th>Severity</th><th>Actions</th></tr></thead>
         <tbody></tbody>
       </table>
+      <div class="row spread">
+        <button id="prev" type="button">Previous</button><span id="page"></span><button id="next" type="button">Next</button>
+      </div>
       <p id="empty" class="hint">Enter a patient ID to see their logged symptoms.</p>
     </section>
   </main>
 
+  <script src="vendor/chart.umd.min.js"></script>
   <script src="chart.js"></script>
   <script src="app.js"></script>
 </body>
