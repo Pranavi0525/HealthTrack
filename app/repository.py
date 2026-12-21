@@ -33,3 +33,25 @@ def list_symptoms(conn: sqlite3.Connection, patient_id: str,
         (patient_id,),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def update_symptom(conn: sqlite3.Connection, patient_id: str, entry_id: int,
+                   description: Optional[str], severity: Optional[int]) -> Optional[dict]:
+    """Returns None if this patient has no such entry."""
+    cur = conn.execute(
+        "UPDATE symptom_logs SET description = COALESCE(?, description), "
+        "severity = COALESCE(?, severity) WHERE id = ? AND patient_id = ?",
+        (description, severity, entry_id, patient_id),
+    )
+    conn.commit()
+    if cur.rowcount == 0:
+        return None
+    return dict(conn.execute("SELECT * FROM symptom_logs WHERE id = ?", (entry_id,)).fetchone())
+
+
+def delete_symptom(conn: sqlite3.Connection, patient_id: str, entry_id: int) -> bool:
+    cur = conn.execute(
+        "DELETE FROM symptom_logs WHERE id = ? AND patient_id = ?", (entry_id, patient_id)
+    )
+    conn.commit()
+    return cur.rowcount > 0

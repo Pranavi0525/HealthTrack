@@ -4,7 +4,7 @@
     patient: $("patient-id"), load: $("load-btn"), form: $("symptom-form"),
     desc: $("description"), sev: $("severity"), sevOut: $("severity-out"), when: $("when"),
     submit: $("submit-btn"), status: $("status"), tbody: document.querySelector("#history-table tbody"),
-    empty: $("empty"), sort: $("sort-btn"), chart: $("chart"), filter: $("symptom-filter"),
+    empty: $("empty"), cancel: $("cancel-btn"), sort: $("sort-btn"), chart: $("chart"), filter: $("symptom-filter"),
   };
   const state = { entries: [], newestFirst: false };
 
@@ -17,7 +17,7 @@
     } catch (_) {
       throw new Error("Can't reach the server. Check your connection and try again — your entry is still in the form.");
     }
-    if (res.ok) return res.json();
+    if (res.ok) return res.status === 204 ? null : res.json();
     let detail = null;
     try { detail = (await res.json()).detail; } catch (_) { /* non-JSON error body */ }
     const err = new Error(res.status >= 500 ? "The server had a problem. Please try again in a moment." : "Please fix the highlighted fields.");
@@ -59,12 +59,43 @@
       const badge = document.createElement("span");
       badge.className = "sev"; badge.textContent = e.severity; badge.style.background = sevColor(e.severity);
       sevTd.append(badge);
-      tr.append(when, what, sevTd);
+      const actions = document.createElement("td");
+      actions.append(actionButton("Edit", () => startEdit(e)), actionButton("Delete", () => removeEntry(e)));
+      tr.append(when, what, sevTd, actions);
       return tr;
     }));
     els.empty.style.display = rows.length ? "none" : "block";
     els.empty.textContent = "No symptoms logged for this patient yet.";
     els.sort.textContent = state.newestFirst ? "Oldest first" : "Newest first";
+  }
+
+  const entryUrl = e => `/api/patients/${encodeURIComponent(e.patient_id)}/symptoms/${e.id}`;
+  function actionButton(label, onClick) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "link"; b.textContent = label;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  function startEdit(entry) {
+    state.editing = entry;
+    els.desc.value = entry.description;
+    els.sev.value = els.sevOut.textContent = entry.severity;
+    els.when.value = ""; els.when.disabled = true; // an edit keeps the original time
+    els.submit.textContent = "Save changes"; els.cancel.hidden = false;
+    els.desc.focus();
+  }
+  function stopEdit() {
+    state.editing = null;
+    els.desc.value = ""; els.when.disabled = false;
+    els.submit.textContent = "Save entry"; els.cancel.hidden = true;
+  }
+  async function removeEntry(entry) {
+    if (!confirm(`Delete "${entry.description}"? This cannot be undone.`)) return;
+    try {
+      await api(entryUrl(entry), { method: "DELETE" });
+      if (state.editing && state.editing.id === entry.id) stopEdit();
+      if (await loadHistory()) setStatus("ok", "Deleted.");
+    } catch (err) { setStatus("error", err.message); }
   }
 
   function renderChart() {
@@ -83,6 +114,7 @@
     const id = patientId();
     if (!validId(id)) { setStatus("error", "Patient ID must be 1–64 letters, numbers, '-' or '_'."); return false; }
     localStorage.setItem("ht-patient", id);
+    if (state.editing && state.editing.patient_id !== id) stopEdit();
     setStatus();
     els.load.disabled = true;
     try {
@@ -107,24 +139,27 @@
       $("description-error").textContent = "Please describe the symptom.";
       els.desc.classList.add("invalid"); els.desc.focus(); return;
     }
-    const body = { patient_id: id, description, severity: Number(els.sev.value) };
+    const editing = state.editing;
+    const body = { description, severity: Number(els.sev.value) };
+    if (!editing) body.patient_id = id;
     if (els.when.value) body.timestamp = new Date(els.when.value).toISOString();
 
     els.submit.disabled = true; els.submit.textContent = "Saving…";
     try {
-      await api("/api/symptoms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      els.desc.value = ""; els.when.value = "";
+      await api(editing ? entryUrl(editing) : "/api/symptoms", { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      stopEdit(); els.when.value = "";
       await loadHistory();
       setStatus("ok", "Saved.");
     } catch (err) {
       showFieldErrors(err.fieldErrors || []);
       setStatus("error", err.message); // form values are kept so the user can simply retry
     } finally {
-      els.submit.disabled = false; els.submit.textContent = "Save entry";
+      els.submit.disabled = false; els.submit.textContent = state.editing ? "Save changes" : "Save entry";
     }
   }
 
   // ---------- wiring ----------
+  els.cancel.addEventListener("click", stopEdit);
   els.sev.addEventListener("input", () => { els.sevOut.textContent = els.sev.value; });
   els.form.addEventListener("submit", submitEntry);
   els.load.addEventListener("click", loadHistory);
