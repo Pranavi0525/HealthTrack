@@ -1,23 +1,27 @@
 # HealthTrack: Patient Symptom Tracker
 
-This is my build for the AidenAI AI/ML Intern round on LaunchBae. A patient logs symptoms with a severity from 1 to 10, sees the history in a table and a trend chart, and can share a summary or CSV file with a healthcare provider.
+A web application that lets patients log and track symptoms over time and share a clear history with their healthcare provider.
 
-I don't have a coding setup on my laptop, so I ran everything in GitHub Codespaces. I used Claude to write the code, and the "AI usage" section below says what it did and what I checked.
+Each entry records a description, a severity from 1 to 10 and a timestamp. Patients see their history in a table and trend chart, and providers get a per-symptom summary and CSV export.
 
-## Run it
+**Stack:** Python, FastAPI, pydantic, SQLAlchemy, Alembic, SQLite, HTML/JavaScript, Chart.js, pytest, Playwright, GitHub Actions.
 
-You need Python 3.10 or newer. In Codespaces or any terminal:
+Built for the AidenAI AI/ML Intern build round on LaunchBae.
+
+## Getting started
+
+Requires Python 3.10 or newer.
 
 ```bash
 pip install -r requirements-dev.txt
 uvicorn app.main:app
 ```
 
-Open http://localhost:8000 (in Codespaces, open the forwarded port). API docs are at `/docs`.
+Open http://localhost:8000. Interactive API documentation is at `/docs`.
 
 Optional demo data, with the server running: `python scripts/seed_demo.py demo-001`, then load `demo-001` in the app.
 
-## Test it
+## Testing
 
 ```bash
 python -m playwright install --with-deps chromium   # once, for the browser tests
@@ -27,9 +31,9 @@ python scripts/check_edge_cases.py                  # 51 checks against the runn
 
 GitHub Actions runs the pytest suite on every push.
 
-## What the brief asked for
+## Requirements coverage
 
-| Requirement | How I met it |
+| Requirement | Implementation |
 |---|---|
 | Must: data model | `symptom_logs` table with patient ID, description, severity, timestamp (`app/database.py`) |
 | Must: submit endpoint with validation | `POST /api/symptoms`, rules in `app/schemas.py` |
@@ -38,7 +42,7 @@ GitHub Actions runs the pytest suite on every push.
 | Should: error handling | Messages for network, validation and rate-limit errors; typed text is kept |
 | Could: trend chart | `static/chart.js` using Chart.js |
 
-## Extra features
+## Additional features
 
 - Edit and delete an entry
 - Per-symptom summary for the provider, with a trend
@@ -69,7 +73,7 @@ GitHub Actions runs the pytest suite on every push.
 
 ## Limitations
 
-- There is no login, so anyone who knows a patient ID can read, edit or delete that patient's entries. The brief did not require authentication, but I would add it first in a real product.
+- There is no login, so anyone who knows a patient ID can read, edit or delete that patient's entries. The brief did not require authentication, and it is the first addition needed for real use.
 - The trend compares earlier and later averages, so it can miss a peak in the middle. It is not medical advice.
 - The rate limit is kept in memory, so it resets on restart.
 - The summary and CSV ignore the date filter.
@@ -77,11 +81,11 @@ GitHub Actions runs the pytest suite on every push.
 
 ## AI usage
 
-**Tool:** Claude (Anthropic), in a web chat.
+**Tool used:** Claude (Anthropic), through its web chat.
 
-**What it did:** wrote the backend, front-end, tests, scripts, commit messages and this README.
+**Scope of AI assistance:** backend, front-end, tests, scripts, commit messages and this README.
 
-**What I did:** applied the changes in Codespaces, ran the edge-case script (51/51 passed on an earlier version), tried the app in the browser, and checked that the GitHub Actions run passes.
+**My verification:** applied the changes to the repository, ran the edge-case script (51/51 passed on an earlier version), tried the application in the browser and confirmed that the GitHub Actions run passes.
 
 ## Project layout
 
