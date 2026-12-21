@@ -11,7 +11,8 @@
         data: rows.map(e => ({ x: Date.parse(e.timestamp), y: e.severity, name: e.description })) }] },
       options: {
         animation: false,
-        scales: { x: { type: "linear", ticks: { callback: day, maxTicksLimit: 7 } },
+        scales: { x: { type: "linear", min: rows.length > 1 ? Date.parse(rows[0].timestamp) : undefined,
+                       max: rows.length > 1 ? Date.parse(rows[rows.length - 1].timestamp) : undefined, ticks: { callback: day, maxTicksLimit: 7 } },
                   y: { min: 1, max: 10, ticks: { stepSize: 1 } } },
         plugins: { legend: { display: false }, tooltip: { callbacks: {
           title: items => new Date(items[0].parsed.x).toLocaleString(),
