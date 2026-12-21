@@ -38,3 +38,13 @@ def test_security_headers(client):
     assert res.headers["Cache-Control"] == "no-store"
     assert "default-src 'self'" in res.headers["Content-Security-Policy"]
     assert "Content-Security-Policy" not in client.get("/docs").headers
+
+
+def test_spacing_and_hyphen_variants_are_one_symptom():
+    rows = summarize([{"description": d, "severity": 4}
+                      for d in ("Headache", "head ache", "Head-ache")])
+    assert [(r["symptom"], r["count"]) for r in rows] == [("headache", 3)]
+
+
+def test_peak_in_the_middle_is_reported():
+    assert trend([3, 4, 9, 9, 4, 3]) == "stable, with a spike"

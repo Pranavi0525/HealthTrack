@@ -4,7 +4,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import (CheckConstraint, Column, Index, Integer, MetaData, Table, Text,
+from sqlalchemy import (CheckConstraint, Column, Index, Integer, MetaData, Table, Text, Float,
                         create_engine)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +22,12 @@ symptom_logs = Table(
     CheckConstraint("severity BETWEEN 1 AND 10"),
     Index("idx_logs_patient_time", "patient_id", "timestamp"),
     sqlite_autoincrement=True,
+)
+
+rate_hits = Table(
+    "rate_hits", metadata,
+    Column("client", Text, nullable=False),
+    Column("at", Float, nullable=False),
 )
 
 

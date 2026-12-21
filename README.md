@@ -25,7 +25,7 @@ Optional demo data, with the server running: `python scripts/seed_demo.py demo-0
 
 ```bash
 python -m playwright install --with-deps chromium   # once, for the browser tests
-python -m pytest -q                                 # 60 tests
+python -m pytest -q                                 # 64 tests
 python scripts/check_edge_cases.py                  # 51 checks against the running server
 ```
 
@@ -74,10 +74,9 @@ GitHub Actions runs the pytest suite on every push.
 ## Limitations
 
 - There is no login, so anyone who knows a patient ID can read, edit or delete that patient's entries. The brief did not require authentication, and it is the first addition needed for real use.
-- The trend compares earlier and later averages, so it can miss a peak in the middle. It is not medical advice.
-- The rate limit is kept in memory, so it resets on restart.
-- The summary and CSV ignore the date filter.
-- Spelling variants such as "headache" and "head ache" count as different symptoms.
+- The trend is a simple rule (early versus late average, plus a spike flag), not medical advice.
+- The rate limit is stored in the local SQLite file, so separate servers would not share it.
+- Symptom matching ignores case, spaces and hyphens. It does not guess typos, to avoid merging different conditions.
 
 ## AI usage
 

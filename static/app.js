@@ -106,12 +106,21 @@
     } catch (err) { setStatus("error", err.message); }
   }
 
+  // Same matching rule as the server's symptom_key.
+  const symptomKey = s => s.toLowerCase().replace(/[\s\-_.]+/g, "") || s;
+
   function renderChart() {
-    const names = [...new Set(state.entries.map(e => e.description.toLowerCase()))].sort();
+    const names = new Map();
+    state.entries.forEach(e => {
+      const key = symptomKey(e.description);
+      if (!names.has(key)) names.set(key, e.description.toLowerCase());
+    });
     const current = els.filter.value;
-    els.filter.replaceChildren(new Option("All symptoms", ""), ...names.map(n => new Option(n, n)));
-    els.filter.value = names.includes(current) ? current : "";
-    const shown = els.filter.value ? state.entries.filter(e => e.description.toLowerCase() === els.filter.value) : state.entries;
+    els.filter.replaceChildren(new Option("All symptoms", ""),
+      ...[...names].map(([key, label]) => new Option(label, key)));
+    els.filter.value = names.has(current) ? current : "";
+    const shown = els.filter.value
+      ? state.entries.filter(e => symptomKey(e.description) === els.filter.value) : state.entries;
     $("chart-empty").hidden = shown.length > 0;
     els.chart.hidden = !shown.length;
     window.drawSeverityChart(els.chart, shown);
@@ -133,7 +142,7 @@
       if ($("to").value) range.set("end", new Date(`${$("to").value}T23:59:59.999`).toISOString());
       state.entries = await api(`/api/patients/${encodeURIComponent(id)}/symptoms?${range}`);
       renderAll();
-      await loadSummary(id);
+      await loadSummary(id, range);
       return true;
     } catch (err) {
       setStatus("error", err.message);
@@ -143,9 +152,9 @@
     }
   }
 
-  async function loadSummary(id) {
+  async function loadSummary(id, range) {
     const base = `/api/patients/${encodeURIComponent(id)}`;
-    const rows = await api(`${base}/summary`);
+    const rows = await api(`${base}/summary?${range}`);
     document.querySelector("#summary-table tbody").replaceChildren(...rows.map(r => {
       const tr = document.createElement("tr");
       tr.append(...[r.symptom, r.count, r.average, r.highest, r.latest, r.trend].map(v => {
@@ -154,7 +163,7 @@
       return tr;
     }));
     const link = $("export-link");
-    link.href = `${base}/export.csv`; link.hidden = !rows.length;
+    link.href = `${base}/export.csv?${range}`; link.hidden = !rows.length;
   }
 
   async function submitEntry(ev) {

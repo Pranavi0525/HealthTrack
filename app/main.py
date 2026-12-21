@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated, Iterator, Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.engine import Connection
@@ -21,7 +22,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 def create_app(db_path: str = DEFAULT_DB_PATH, rate_limit: int = 120) -> FastAPI:
     """App factory so tests can run against an isolated temporary database."""
     engine = init_db(db_path)
-    limiter = RateLimiter(rate_limit)
+    limiter = RateLimiter(engine, rate_limit)
     app = FastAPI(title="HealthTrack", version="1.0.0")
 
     def get_conn() -> Iterator[Connection]:
@@ -33,11 +34,18 @@ def create_app(db_path: str = DEFAULT_DB_PATH, rate_limit: int = 120) -> FastAPI
     @app.middleware("http")
     async def limit_writes(request: Request, call_next):
         if request.method in ("POST", "PATCH", "DELETE"):
-            wait = limiter.retry_after(request.client.host if request.client else "unknown")
+            client = request.client.host if request.client else "unknown"
+            wait = await run_in_threadpool(limiter.retry_after, client)
             if wait:
                 return JSONResponse({"detail": "too many requests"}, status_code=429,
                                     headers={"Retry-After": str(wait)})
         return await call_next(request)
+
+    def in_range(conn, patient_id, start, end):
+        """Entries oldest first, with the same date rule for list, summary and CSV."""
+        if start and end and repository.format_ts(start) > repository.format_ts(end):
+            raise HTTPException(422, "start must be before end")
+        return repository.list_symptoms(conn, patient_id, start=start, end=end)
 
     @app.post("/api/symptoms", response_model=SymptomOut, status_code=201)
     def create_symptom(payload: SymptomCreate, conn: Conn):
@@ -85,16 +93,18 @@ def create_app(db_path: str = DEFAULT_DB_PATH, rate_limit: int = 120) -> FastAPI
             raise HTTPException(404, "entry not found")
 
     @app.get("/api/patients/{patient_id}/summary")
-    def patient_summary(patient_id: Pid, conn: Conn):
+    def patient_summary(patient_id: Pid, conn: Conn, start: Optional[datetime] = None,
+                        end: Optional[datetime] = None):
         """Per-symptom statistics and trend for a healthcare provider."""
-        return insights.summarize(repository.list_symptoms(conn, patient_id))
+        return insights.summarize(in_range(conn, patient_id, start, end))
 
     @app.get("/api/patients/{patient_id}/export.csv")
-    def export_csv(patient_id: Pid, conn: Conn):
+    def export_csv(patient_id: Pid, conn: Conn, start: Optional[datetime] = None,
+                   end: Optional[datetime] = None):
         out = io.StringIO()
         writer = csv.writer(out)
         writer.writerow(["timestamp", "description", "severity"])
-        for e in repository.list_symptoms(conn, patient_id):
+        for e in in_range(conn, patient_id, start, end):
             writer.writerow(
                 [e["timestamp"], insights.to_csv_safe(e["description"]), e["severity"]])
         name = f'attachment; filename="{patient_id}-symptoms.csv"'

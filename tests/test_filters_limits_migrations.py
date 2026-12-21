@@ -2,6 +2,7 @@ import sqlite3
 
 from fastapi.testclient import TestClient
 
+from app.database import init_db
 from app.main import create_app
 from app.ratelimit import RateLimiter
 from tests.conftest import log
@@ -30,9 +31,9 @@ def test_writes_are_rate_limited_but_reads_are_not(tmp_path):
     assert client.get(URL).status_code == 200
 
 
-def test_rate_limit_window_expires():
+def test_rate_limit_window_expires(tmp_path):
     now = [0.0]
-    limiter = RateLimiter(1, window=60, clock=lambda: now[0])
+    limiter = RateLimiter(init_db(str(tmp_path / "w.db")), 1, clock=lambda: now[0])
     assert limiter.retry_after("a") == 0
     assert limiter.retry_after("a") > 0
     now[0] = 61
@@ -47,3 +48,19 @@ def test_migration_keeps_data_from_first_version(tmp_path):
         db.execute("INSERT INTO symptom_logs VALUES (1,'p1','old',4,'2024-01-01T00:00:00.000Z')")
     client = TestClient(create_app(path))
     assert client.get(URL).json()[0]["description"] == "old"
+
+
+def test_rate_limit_survives_restart(tmp_path):
+    path = str(tmp_path / "r.db")
+    assert log(TestClient(create_app(path, rate_limit=1))).status_code == 201
+    assert log(TestClient(create_app(path, rate_limit=1))).status_code == 429
+
+
+def test_summary_and_csv_follow_date_filter(client):
+    log(client, description="old", timestamp="2024-01-01T12:00:00Z")
+    log(client, description="new", timestamp="2024-02-01T12:00:00Z")
+    params = {"start": "2024-01-15T00:00:00Z"}
+    summary = client.get("/api/patients/p1/summary", params=params).json()
+    assert [r["symptom"] for r in summary] == ["new"]
+    text = client.get("/api/patients/p1/export.csv", params=params).text
+    assert "new" in text and "old" not in text
