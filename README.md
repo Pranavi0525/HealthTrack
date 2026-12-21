@@ -30,7 +30,7 @@ No VS Code needed: works in GitHub Codespaces, Replit or Google Colab-style term
 | `GET /api/patients/{id}/symptoms`, sorted by timestamp | `app/main.py`, `app/repository.py` |
 | Front-end form + table | `static/index.html`, `static/app.js` |
 | Front-end error handling (network, validation, server errors) | `api()` and `submitEntry()` in `static/app.js` |
-| Severity trend line chart | `static/chart.js` |
+| Severity trend line chart | `static/chart.js` (Chart.js) |
 | Automated tests | `tests/` |
 
 ### API
@@ -49,6 +49,13 @@ No VS Code needed: works in GitHub Codespaces, Replit or Google Colab-style term
 - `GET /api/patients/{id}/export.csv`: formula-injection safe.
 - Security headers, including a Content-Security-Policy and `no-store` on API responses.
 
+### Filters, limits and storage
+- The list endpoint takes `start`, `end`, `limit` (1-1000) and `offset`; `X-Total-Count` gives the total.
+- Writes are limited to 120 per minute per client (in memory, so per process).
+- SQLAlchemy Core with Alembic migrations (`migrations/`), applied at startup.
+- The chart uses a vendored Chart.js. The UI filters by date and shows 10 rows per page.
+- Browser tests: run `python -m playwright install --with-deps chromium` once, then `python -m pytest -q`.
+
 ## Key decisions and trade-offs
 
 - **FastAPI + pydantic**: validation is declared once in `schemas.py` and enforced before any DB code runs. Bad input never reaches SQL.
@@ -56,9 +63,8 @@ No VS Code needed: works in GitHub Codespaces, Replit or Google Colab-style term
 - **`StrictInt` for severity**: `"7"`, `7.5` and `true` are rejected rather than silently coerced.
 - **Three layers**: routes (`main.py`) → validation (`schemas.py`) → SQL (`repository.py`). Only the repository knows SQL, so changing databases touches one file.
 - **Timestamps** are stored as fixed-width UTC ISO strings, so ordering by text equals ordering by time. Ties are broken by `id`. Entries can be back-dated (patients often log later), but not set in the future.
-- **SQLite**: zero setup, fine for a demo. For production I would move to Postgres and add migrations.
-- **Chart is hand-written SVG** (about 50 lines, no library): works offline, no third-party scripts, easy to reason about. A library such as Chart.js would be better for zoom/tooltips on large data sets.
-- **XSS safety**: the front-end writes user text with `textContent` (never `innerHTML`); the chart escapes text. This is tested manually with an `<img onerror>` payload.
+- **SQLite**: zero setup, fine for a demo. For production I would move to Postgres.
+- **XSS safety**: the front-end writes user text with `textContent` (never `innerHTML`); This is tested manually with an `<img onerror>` payload.
 - **Out of scope, as the brief allows**: authentication, deployment, external health-system integration. Without auth, anyone who knows a patient ID can read that patient's logs. That is acceptable for this exercise and the first thing to fix for real use.
 
 ## AI usage
@@ -75,6 +81,6 @@ No VS Code needed: works in GitHub Codespaces, Replit or Google Colab-style term
 
 ```
 app/        main.py (routes) · schemas.py (validation) · repository.py (SQL) · database.py (schema)
-static/     index.html · style.css · app.js (UI logic) · chart.js (SVG chart)
+static/     index.html · style.css · app.js (UI logic) · chart.js (trend chart)
 tests/      pytest suites for create, validation, sorting, isolation
 ```
