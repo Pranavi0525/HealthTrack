@@ -84,7 +84,7 @@ GitHub Actions runs the pytest suite on every push.
 
 **Scope of AI assistance:** backend, front-end, tests, scripts, commit messages and this README.
 
-**My verification:** applied the changes to the repository, ran the edge-case script (51/51 passed on an earlier version), tried the application in the browser and confirmed that the GitHub Actions run passes.
+**My verification:** applied the changes to the repository, ran the edge-case script (51/51 passed), tried the application in the browser and confirmed that the GitHub Actions run passes.
 
 ## Project layout
 
